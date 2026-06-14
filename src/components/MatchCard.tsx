@@ -1,17 +1,28 @@
 import type { MatchCore } from "../matching";
-import type { Job, Skill } from "../types";
+import type { Job, Skill, User } from "../types";
+import type { LlmClient } from "../llm";
 import { bandStyle, bandHint } from "../matching/display";
+import StaffPromptBlock from "./StaffPromptBlock";
 
 interface Props {
+  user: User;
   core: MatchCore;
   job: Job;
   skillById: Record<string, Skill>;
+  client: LlmClient;
   rank: number;
 }
 
 // S2. 適職マッチング結果カード（SPEC §8）。
 // 表示の絶対則: バンド主・数値は補助。根拠と次の一手を必ずセットで出す（CLAUDE.md §2-2・§2-5）。
-export default function MatchCard({ core, job, skillById, rank }: Props) {
+export default function MatchCard({
+  user,
+  core,
+  job,
+  skillById,
+  client,
+  rank,
+}: Props) {
   const skillName = (id: string) => skillById[id]?.name ?? id;
 
   return (
@@ -91,7 +102,8 @@ export default function MatchCard({ core, job, skillById, rank }: Props) {
         </section>
       )}
 
-      {/* 支援員向け「対話のきっかけ」(staffPrompt) は Phase 3 でここに挿入する */}
+      {/* 支援員向け「対話のきっかけ」(staffPrompt)：LLM下書き・要確認（§2-6） */}
+      <StaffPromptBlock user={user} job={job} core={core} client={client} />
     </article>
   );
 }

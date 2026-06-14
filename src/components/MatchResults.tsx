@@ -1,4 +1,5 @@
 import type { Job, Skill, User } from "../types";
+import type { LlmClient } from "../llm";
 import { matchUser } from "../matching";
 import MatchCard from "./MatchCard";
 
@@ -7,6 +8,7 @@ interface Props {
   jobs: Job[];
   skillById: Record<string, Skill>;
   jobById: Record<string, Job>;
+  client: LlmClient;
 }
 
 // S2 のメイン領域。選んだ利用者に対する上位3件の候補を提示する（SPEC §8）。
@@ -15,6 +17,7 @@ export default function MatchResults({
   jobs,
   skillById,
   jobById,
+  client,
 }: Props) {
   const top = matchUser(user, jobs, 3);
 
@@ -32,9 +35,11 @@ export default function MatchResults({
       {top.map((core, i) => (
         <MatchCard
           key={core.jobId}
+          user={user}
           core={core}
           job={jobById[core.jobId]}
           skillById={skillById}
+          client={client}
           rank={i + 1}
         />
       ))}

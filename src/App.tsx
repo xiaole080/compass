@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { skillById, users, jobs, jobById } from "./data";
+import { mockLlmClient } from "./llm";
 import UserList from "./components/UserList";
 import MatchResults from "./components/MatchResults";
 import DisclaimerBanner from "./components/DisclaimerBanner";
@@ -35,6 +36,7 @@ export default function App() {
               jobs={jobs}
               skillById={skillById}
               jobById={jobById}
+              client={mockLlmClient}
             />
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
