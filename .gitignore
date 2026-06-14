@@ -2,11 +2,21 @@
 CLAUDE.local.md
 .claude/settings.local.json
 
-# --- 依存・ビルド成果物（Phase 0 で Vite 雛形を入れたら有効化）---
+# --- 環境変数・実データ（要配慮個人情報の流出防止・リスク#6 / §8）---
+.env
+.env*.local
+.env.local
+/data/real/
+*.real.json
+
+# --- 依存・ビルド成果物 ---
 node_modules/
+/.next/
+/out/
+/build
 dist/
-dist-ssr/
-*.local
+*.tsbuildinfo
+next-env.d.ts
 
 # --- ログ ---
 logs/

@@ -1,25 +1,41 @@
-# Compass（仮称）
+# Compass — 就労支援プラットフォーム（MVP / 合成データ）
 
-就労移行支援向け **適職マッチング支援ツール** の初期 MVP（フロントのみ・合成データ）。
+就労移行支援の現場で、**利用者が目標に向けたタスク・体調・気づきを記録**し、
+**支援員がそれを安全に把握して対話に活かす**ためのプラットフォーム。
+判断を機械に代替させず、AIは「観点の提示」までに留める。
 
-> **データはすべて合成（synthetic）・仮名です。** 実在の個人情報は一切含みません。
-> AIは候補と理由を提示するだけで、**最終判断は支援員と本人**が行います。
+> **データはすべて合成・仮名です。** 実在の個人情報は扱いません。
+> 仕様の正は [`design-risk-checklist.md`](./design-risk-checklist.md)（第1部=リスク／第2部=実装仕様）。
+> 絶対ルールは [`CLAUDE.md`](./CLAUDE.md)（**最初に読むこと**）。
 
-- 何を作るか: [`SPEC.md`](./SPEC.md)
-- どう作るか／絶対ルール: [`CLAUDE.md`](./CLAUDE.md)（**最初に読むこと**）
+## 現在地
 
-## 必要環境
+**Phase 1a（土台）をローカル雛形として実装** — 認証・ロール・同意フロー・データモデル＋RLS。
+実 Supabase 接続は未配線（`supabase/README.md` 参照）。以降は §9 のフェーズ順。
 
-- Node.js 20+ / npm
+## 技術スタック
 
-## セットアップと起動
+| 層 | 採用 |
+|---|---|
+| フロント | Next.js (App Router) + TypeScript |
+| UI | Tailwind CSS |
+| バックエンド/DB（想定） | Supabase（PostgreSQL + Auth + **RLS**） |
+| テスト | Vitest |
+
+> 認可の正は **DBレベルの RLS**（`supabase/migrations/0002_rls.sql`）。
+> アプリ層の `src/lib/authz.ts` はその意図を写した実装で、フロント/サーバ双方で同じ判断に使う。
+
+## セットアップ
 
 ```bash
 npm install
-npm run dev        # 開発サーバ（既定 http://localhost:5173）
+npm run dev        # http://localhost:3000
 ```
 
-## よく使うコマンド
+Phase 1a は**モック認証・ダミーデータ**で動くため `.env` 不要。
+実 Supabase に繋ぐ手順は [`supabase/README.md`](./supabase/README.md)。
+
+## コマンド
 
 | 目的 | コマンド |
 |------|----------|
@@ -28,45 +44,40 @@ npm run dev        # 開発サーバ（既定 http://localhost:5173）
 | 型チェック | `npm run typecheck` |
 | Lint | `npm run lint` |
 | テスト（全件） | `npm test` |
-| テスト（単一ファイル） | `npm test -- src/matching/match.test.ts` |
-| テスト（名前で絞る） | `npm test -- -t "U001 × J001"` |
-| テスト（ウォッチ） | `npm run test:watch` |
+| テスト（単一ファイル） | `npm test -- src/lib/authz.test.ts` |
+| テスト（名前で絞る） | `npm test -- -t "本人のみ"` |
 
-## 技術スタック
+## 画面（Phase 1a）
 
-Vite + React + TypeScript（strict）+ Tailwind CSS。バックエンド・認証・DB は無し。
-テストランナーは Vitest。
-
-## 画面の流れ（MVP）
-
-1. 左の一覧から**利用者を選ぶ**（S1）。
-2. その利用者の**上位3件の適職候補**が表示される（S2）。各カードは
-   **適合度の目安（バンド主・数値は補助）／なぜ合うか（根拠）／次の一手（スキルパス）／
-   働き方フィット／対話のきっかけ（AI下書き・要確認）** で構成。
-3. 全画面に「AIは候補と理由の提示のみ。最終判断は支援員と本人。」を常設。
+- `/login` … 開発用モックログイン（利用者A/B・支援員X・管理者）
+- `/consent` … 同意フロー（収集・保管・AI利用を**分離**取得）
+- `/home`（User-app）… 目標→タスク表示の土台。完了率を成績化しない（リスク#4）
+- `/users`（Staff-app）… **担当利用者のみ**表示（リスク#3）
+- `/admin` … 紐付け・アカウント管理（ケアデータは見ない）
 
 ## ディレクトリ構成
 
 ```
 src/
-  types.ts          ドメイン型（SPEC §5）
-  ethics.ts         倫理ガードレールの共有定数（免責文・禁止語）
-  data/             合成データ（skills/users/jobs）+ 整合性テスト
-  matching/         説明可能なスコアリング（純粋関数）+ weights.ts + display.ts
-  llm/              LlmClient 型 + 決定論的 MockLlmClient
-  components/       UI（UserList / MatchResults / MatchCard / StaffPromptBlock / DisclaimerBanner）
-  App.tsx
+  app/              App Router。(user)/(staff) のroute分割 + login/consent/admin
+  components/       AppHeader / DisclaimerNote
+  lib/
+    types.ts        DB行のTS型（schema に対応）
+    ethics.ts       倫理の共有定数（人間が最終判断・AI免責・禁止表現）
+    authz.ts        認可ヘルパ（RLSの意図を写す）+ テスト
+    consent.ts      同意スコープのロジック + テスト
+    auth/           モック認証/セッション/同意ストア + server actions
+    db/dummy.ts     ダミーデータ（架空）
+supabase/
+  migrations/       0001_schema.sql / 0002_rls.sql（権限の核心）
+  seed.sql          ダミーデータ
+docs/archive/       旧・適職マッチングMVPの仕様（参考）
 ```
 
-## 設計の要点（詳細は CLAUDE.md / SPEC.md）
+## 設計の要点（詳細は CLAUDE.md / design-risk-checklist.md）
 
-- **説明可能**：すべての候補に根拠（reasons）と次の一手（skillGaps）が付く。ブラックボックスなし。
-- **断定しない**：スコアは「この職務との適合度の目安」。低い側は必ず「要相談」。
-- **人が最終判断**：AI生成文は「下書き・要確認」タグ＋編集／非表示つき。自動決定なし。
-- **マッチングは UI から分離**：`/src/matching` の純粋関数＋ユニットテストで検証。
-- **LLM はインターフェース越し**：既定は `MockLlmClient`（オフライン・API不要）。
-
-## 進め方
-
-SPEC §10 のフェーズ順（Phase 0→4）は **すべて完了（MVP）**。
-将来拡張（O*NET コサイン類似度／実績較正／job tag 連携 等）は SPEC §14。
+- **要配慮個人情報の最小化＋同意分離**：収集・保管・AI利用を分けて同意。未同意は収集・AI利用しない。
+- **認可はDBレベル（RLS）が正**：利用者は自分のみ／支援員は担当のみ／本人メモは支援員不可視。
+- **AIは観点提示まで**：結論・診断・支援方針の指示は出さない。根拠参照と免責を必須に。
+- **追い詰めない見せ方**：完了率を成績化せず「変化・プロセス」を主役に。
+- **実データを出さない**：`.env`・実データは `.gitignore`、デモはダミーのみ、リポジトリは Private 想定。
