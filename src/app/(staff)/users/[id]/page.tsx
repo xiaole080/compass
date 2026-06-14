@@ -1,0 +1,124 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getSessionProfile } from "@/lib/auth/session";
+import { assignments, profileById } from "@/lib/db/dummy";
+import { isStaffOf } from "@/lib/authz";
+import { STATE_LABEL } from "@/lib/progress";
+import { listGoalsForUser, listTasksForGoal, getTaskState } from "@/lib/db/store";
+import { createGoalAction, createTaskAction } from "@/lib/actions";
+
+const CATEGORY_LABEL = {
+  health: "体調管理",
+  self_understanding: "自己理解",
+  skill: "スキル",
+} as const;
+
+// Staff-app 利用者詳細：目標・タスク設計（担当利用者のみ。RLS でも二重保証）。
+export default function StaffUserDetail({ params }: { params: { id: string } }) {
+  const me = getSessionProfile()!;
+  const target = profileById[params.id];
+  if (!target || !isStaffOf(me.id, params.id, assignments)) notFound();
+
+  const goals = listGoalsForUser(params.id);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href="/users" className="text-sm text-compass-teal underline">
+          ← 担当利用者一覧
+        </Link>
+        <h1 className="mt-2 text-lg font-bold text-slate-900">
+          {target.displayName} さんの支援設計
+        </h1>
+        <p className="mt-1 text-xs text-slate-400">
+          本人専用メモは表示されません。共有記録の時系列・AI観点は別タブ（Phase 1c/2）。
+        </p>
+      </div>
+
+      {goals.map((goal) => {
+        const tasks = listTasksForGoal(goal.id);
+        return (
+          <section
+            key={goal.id}
+            className="rounded-xl border border-slate-200 bg-white p-5"
+          >
+            <h2 className="text-base font-semibold text-compass-teal">
+              目標：{goal.title}
+            </h2>
+            <ul className="mt-3 space-y-1">
+              {tasks.map((t) => (
+                <li key={t.id} className="flex items-center gap-2 text-sm">
+                  <span className="rounded bg-teal-50 px-2 py-0.5 text-xs text-compass-teal">
+                    {CATEGORY_LABEL[t.category]}
+                  </span>
+                  <span className="text-slate-700">{t.title}</span>
+                  <span className="text-xs text-slate-400">
+                    （本人の状態：{STATE_LABEL[getTaskState(t.id)]}）
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            {/* タスク追加・分解 */}
+            <form
+              action={createTaskAction}
+              className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3"
+            >
+              <input type="hidden" name="userId" value={params.id} />
+              <input type="hidden" name="goalId" value={goal.id} />
+              <label className="text-xs text-slate-500">
+                カテゴリ
+                <select
+                  name="category"
+                  className="mt-1 block rounded border border-slate-200 px-2 py-1 text-sm"
+                >
+                  <option value="health">体調管理</option>
+                  <option value="self_understanding">自己理解</option>
+                  <option value="skill">スキル</option>
+                </select>
+              </label>
+              <label className="flex-1 text-xs text-slate-500">
+                タスク
+                <input
+                  name="title"
+                  required
+                  placeholder="例：週1で振り返りを書く"
+                  className="mt-1 block w-full rounded border border-slate-200 px-2 py-1 text-sm"
+                />
+              </label>
+              <button
+                type="submit"
+                className="rounded bg-compass-teal px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700"
+              >
+                追加
+              </button>
+            </form>
+          </section>
+        );
+      })}
+
+      {/* 目標の新規作成 */}
+      <form
+        action={createGoalAction}
+        className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4"
+      >
+        <input type="hidden" name="userId" value={params.id} />
+        <label className="flex-1 text-xs text-slate-500">
+          新しい目標
+          <input
+            name="title"
+            required
+            placeholder="例：PC事務職への就職"
+            className="mt-1 block w-full rounded border border-slate-200 px-2 py-1 text-sm"
+          />
+        </label>
+        <button
+          type="submit"
+          className="rounded border border-compass-teal px-3 py-1.5 text-sm font-semibold text-compass-teal hover:bg-teal-50"
+        >
+          目標を追加
+        </button>
+      </form>
+    </div>
+  );
+}

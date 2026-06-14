@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSessionProfile } from "@/lib/auth/session";
 import { assignments, profileById } from "@/lib/db/dummy";
 import { assignedUserIds } from "@/lib/authz";
@@ -20,17 +21,18 @@ export default function StaffUsersPage() {
 
       <ul className="space-y-2">
         {myUsers.map((u) => (
-          <li
-            key={u.id}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-3"
-          >
-            <span className="text-sm font-semibold text-slate-800">
-              {u.displayName}
-            </span>
-            <p className="mt-0.5 text-xs text-slate-400">
-              ※ 目標・タスク設計、共有記録の時系列、AI観点は Phase 1b / 2 で実装。
-              本人専用メモは表示されません。
-            </p>
+          <li key={u.id}>
+            <Link
+              href={`/users/${u.id}`}
+              className="block rounded-lg border border-slate-200 bg-white px-4 py-3 hover:border-compass-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-compass-teal"
+            >
+              <span className="text-sm font-semibold text-slate-800">
+                {u.displayName}
+              </span>
+              <p className="mt-0.5 text-xs text-slate-400">
+                目標・タスク設計、共有記録の時系列、AI観点へ。本人専用メモは表示されません。
+              </p>
+            </Link>
           </li>
         ))}
       </ul>
