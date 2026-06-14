@@ -1,3 +1,5 @@
+import { DISCLAIMER } from "../ethics";
+
 // 全画面に常設する免責表示（CLAUDE.md §2-1 / SPEC §8）。
 export default function DisclaimerBanner() {
   return (
@@ -6,7 +8,7 @@ export default function DisclaimerBanner() {
       role="note"
       aria-label="利用上の注意"
     >
-      AIは候補と理由の提示のみ。最終判断は支援員と本人。
+      {DISCLAIMER}
     </footer>
   );
 }

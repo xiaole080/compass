@@ -133,6 +133,24 @@ export function reasons(
     out.push("提携先に求人がある");
   }
 
+  // 強みの言及が出ない弱いマッチでも、選択肢を狭めず「育てれば届く」観点を出す。
+  // 理由なき推薦は出さない（§2-5）／不向き表示にせず広げる方向（§2-7）。
+  if (out.length === 0) {
+    const reqIds = Object.keys(job.requiredSkills);
+    if (reqIds.length > 0) {
+      const nearest = reqIds.reduce((best, id) => {
+        const gap = job.requiredSkills[id] - (user.skills[id] ?? 0);
+        const bestGap = job.requiredSkills[best] - (user.skills[best] ?? 0);
+        return gap < bestGap ? id : best;
+      });
+      out.push(
+        `「${lookup[nearest]?.name ?? nearest}」を伸ばすと届きやすい職務です（スキルパス参照）`,
+      );
+    } else {
+      out.push("働き方や関心を一緒に確認したい候補です");
+    }
+  }
+
   return out;
 }
 
