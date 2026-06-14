@@ -1,0 +1,27 @@
+# --- 私用メモ（Claude Code）: 追跡しない ---
+CLAUDE.local.md
+.claude/settings.local.json
+
+# --- 依存・ビルド成果物（Phase 0 で Vite 雛形を入れたら有効化）---
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# --- ログ ---
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- エディタ・OS ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- テスト/カバレッジ ---
+coverage/
