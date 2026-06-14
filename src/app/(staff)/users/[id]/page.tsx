@@ -2,9 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSessionProfile } from "@/lib/auth/session";
 import { assignments, profileById } from "@/lib/db/dummy";
-import { isStaffOf } from "@/lib/authz";
+import { isStaffOf, canViewSharedRecord } from "@/lib/authz";
 import { STATE_LABEL } from "@/lib/progress";
-import { listGoalsForUser, listTasksForGoal, getTaskState } from "@/lib/db/store";
+import {
+  listGoalsForUser,
+  listTasksForGoal,
+  getTaskState,
+  listCheckIns,
+  listDepartureReports,
+} from "@/lib/db/store";
 import { createGoalAction, createTaskAction } from "@/lib/actions";
 
 const CATEGORY_LABEL = {
@@ -20,6 +26,15 @@ export default function StaffUserDetail({ params }: { params: { id: string } }) 
   if (!target || !isStaffOf(me.id, params.id, assignments)) notFound();
 
   const goals = listGoalsForUser(params.id);
+
+  // 支援員には「共有された」記録のみ見せる（非共有・本人メモは不可視・リスク#3/#5）。
+  const viewer = { id: me.id, role: me.role };
+  const sharedCheckIns = listCheckIns(params.id).filter((c) =>
+    canViewSharedRecord(viewer, c, assignments),
+  );
+  const sharedReports = listDepartureReports(params.id).filter((r) =>
+    canViewSharedRecord(viewer, r, assignments),
+  );
 
   return (
     <div className="space-y-6">
@@ -96,6 +111,32 @@ export default function StaffUserDetail({ params }: { params: { id: string } }) 
           </section>
         );
       })}
+
+      {/* 共有された記録（非共有・本人メモは現れない） */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="text-base font-semibold text-compass-teal">
+          共有された記録
+        </h2>
+        <p className="mt-1 text-xs text-slate-400">
+          本人が「共有する」とした記録のみ表示しています。
+        </p>
+        <ul className="mt-3 space-y-1 text-sm text-slate-700">
+          {sharedCheckIns.map((c) => (
+            <li key={c.id}>
+              {c.date}・{c.type === "arrival" ? "出席" : "退所"}・調子 {c.moodScore}
+              /5{c.conditionNote ? `・${c.conditionNote}` : ""}
+            </li>
+          ))}
+          {sharedReports.map((r) => (
+            <li key={r.id}>
+              {r.date}・退所報告（取り組み {r.completedTaskIds.length} 件）
+            </li>
+          ))}
+          {sharedCheckIns.length === 0 && sharedReports.length === 0 && (
+            <li className="text-slate-400">共有された記録はまだありません。</li>
+          )}
+        </ul>
+      </section>
 
       {/* 目標の新規作成 */}
       <form
