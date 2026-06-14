@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSessionProfile } from "./auth/session";
 import { assignments } from "./db/dummy";
-import { isStaffOf } from "./authz";
+import { isStaffOf, canViewSharedRecord, aiInputAllowed, buildAiInputRefs } from "./authz";
+import { getConsents } from "./auth/mockConsentStore";
+import { generateInsights } from "./ai/insight";
 import * as store from "./db/store";
 import type { CheckinType, TaskCategory, TaskState } from "./types";
 
@@ -94,4 +96,36 @@ export async function addPrivateNoteAction(formData: FormData): Promise<void> {
   const body = String(formData.get("body") ?? "").trim();
   if (body) store.addPrivateNote(me.id, body, nowIso());
   redirect("/notes");
+}
+
+// ===== Staff: AI観点を生成（担当 + 本人の ai_use 同意が必須・§6 / リスク#1/#2）=====
+export async function generateInsightAction(formData: FormData): Promise<void> {
+  const me = getSessionProfile();
+  const userId = String(formData.get("userId") ?? "");
+  if (!me || me.role !== "staff" || !isStaffOf(me.id, userId, assignments))
+    throw new Error("forbidden");
+  // 同意が無ければ AI 入力に一切使わない。
+  if (!aiInputAllowed(getConsents(userId), userId)) {
+    redirect(`/users/${userId}?ai=no-consent`);
+  }
+  // 共有された記録のみを入力に（本人メモは構造上含まれない）。
+  const viewer = { id: me.id, role: me.role };
+  const shared = store
+    .listCheckIns(userId)
+    .filter((c) => canViewSharedRecord(viewer, c, assignments));
+  const input = buildAiInputRefs(shared);
+  const result = generateInsights(input);
+  const summary = result.observations.map((o) => `・${o.observation}`).join("\n");
+  const sourceRefs = Array.from(
+    new Set(result.observations.flatMap((o) => o.sourceRefs)),
+  );
+  store.addAiInsight({
+    userId,
+    generatedFor: me.id,
+    summary: summary || "（観点は見つかりませんでした）",
+    sourceRefs,
+    model: result.model,
+    disclaimer: result.disclaimer,
+  });
+  revalidatePath(`/users/${userId}`);
 }
