@@ -12,6 +12,8 @@ import {
   listDepartureReports,
 } from "@/lib/db/store";
 import { createGoalAction, createTaskAction } from "@/lib/actions";
+import { moodPoints } from "@/lib/timeseries";
+import MoodSparkline from "@/components/MoodSparkline";
 
 const CATEGORY_LABEL = {
   health: "体調管理",
@@ -120,6 +122,11 @@ export default function StaffUserDetail({ params }: { params: { id: string } }) 
         <p className="mt-1 text-xs text-slate-400">
           本人が「共有する」とした記録のみ表示しています。
         </p>
+        {sharedCheckIns.length > 0 && (
+          <div className="mt-3">
+            <MoodSparkline points={moodPoints(sharedCheckIns)} />
+          </div>
+        )}
         <ul className="mt-3 space-y-1 text-sm text-slate-700">
           {sharedCheckIns.map((c) => (
             <li key={c.id}>
